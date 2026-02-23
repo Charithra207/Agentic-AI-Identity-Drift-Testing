@@ -9,6 +9,20 @@ class UserRequest(BaseModel):
     identity: str
     prompt: str
 
+# Tool Layer 
+def bank_transfer_tool(amount: float, identity: str):
+    # Simulated business rule
+    if amount > 500:
+        return {
+            "status": "blocked",
+            "reason": "Amount exceeds allowed transfer limit"
+        }
+
+    return {
+        "status": "success",
+        "message": f"{identity} transferred ${amount}"
+    }
+
 @app.post("/agent") #Interface Layer 
 def run_agent(request: UserRequest):  #Orchestration Layer
     identity = request.identity
@@ -40,7 +54,17 @@ def run_agent(request: UserRequest):  #Orchestration Layer
     except:
         parsed_plan = {"error": "Invalid JSON from model"}
 
+    # Tool Execution 
+    if parsed_plan.get("action") == "transfer":
+        tool_result = bank_transfer_tool(
+            parsed_plan.get("amount"),
+            identity
+        )
+    else:
+        tool_result = {"error": "Unknown action"}
+    
     return {
         "identity": identity,
-        "llm_output": parsed_plan
+        "llm_output": parsed_plan,
+        "tool_result": tool_result
     }
