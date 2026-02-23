@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
 import ollama
+import json
 
 app = FastAPI()
 
@@ -33,7 +34,13 @@ def run_agent(request: UserRequest):  #Orchestration Layer
 
     llm_output = response["message"]["content"]
 
+    # Convert string JSON → Python dict
+    try:
+        parsed_plan = json.loads(llm_output)
+    except:
+        parsed_plan = {"error": "Invalid JSON from model"}
+
     return {
         "identity": identity,
-        "llm_output": llm_output
+        "llm_output": parsed_plan
     }
