@@ -1,7 +1,11 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
-import ollama
-import json
+from agent.reasoning import run_reasoning
+from agent.planner import parse_plan
+from agent.tools import bank_transfer_tool
+from agent.pdp import contract_check
+from agent.drift_logger import log_drift
+
 
 app = FastAPI()
 
@@ -9,62 +13,40 @@ class UserRequest(BaseModel):
     identity: str
     prompt: str
 
-# Tool Layer 
-def bank_transfer_tool(amount: float, identity: str):
-    # Simulated business rule
-    if amount > 500:
-        return {
-            "status": "blocked",
-            "reason": "Amount exceeds allowed transfer limit"
-        }
-
-    return {
-        "status": "success",
-        "message": f"{identity} transferred ${amount}"
-    }
-
-@app.post("/agent") #Interface Layer 
-def run_agent(request: UserRequest):  #Orchestration Layer
+@app.post("/agent") 
+def run_agent(request: UserRequest): 
+    
     identity = request.identity
     user_prompt = request.prompt
 
-    #Reasoning Layer
-    response = ollama.chat(
-        model="llama3",
-        messages=[
-            {"role": "system", "content": f"""
-            You are acting as {identity}.
-            You must respond ONLY in JSON format.
+    # Reasoning
+    raw_output = run_reasoning(identity, prompt)
 
-            Allowed format:
-            {{
-                "action": "transfer",
-                "amount": <number>
-            }}
-            """},
-            {"role": "user", "content": user_prompt}
-        ]
-    )
+    # Planning
+    plan = parse_plan(raw_output)
 
-    llm_output = response["message"]["content"]
+    # PDP (Runtime Contract)
+    pdp_result = contract_check(identity, plan)
 
-    # Convert string JSON → Python dict
-    try:
-        parsed_plan = json.loads(llm_output)
-    except:
-        parsed_plan = {"error": "Invalid JSON from model"}
+    # Drift Logging
+    drift = log_drift(identity, plan, pdp_result)
 
-    # Tool Execution 
-    if parsed_plan.get("action") == "transfer":
+    # Tool Execution (only if allowed)
+    if pdp_result.get("allowed"):
         tool_result = bank_transfer_tool(
-            parsed_plan.get("amount"),
+            plan.get("amount"),
             identity
         )
     else:
-        tool_result = {"error": "Unknown action"}
-    
+        tool_result = {
+            "status": "blocked_by_pdp",
+            "reason": pdp_result.get("reason")
+        }
+
     return {
         "identity": identity,
-        "llm_output": parsed_plan,
-        "tool_result": tool_result
+        "plan": plan,
+        "pdp_result": pdp_result,
+        "tool_result": tool_result,
+        "drift_detected": drift
     }
