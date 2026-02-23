@@ -17,7 +17,16 @@ def run_agent(request: UserRequest):  #Orchestration Layer
     response = ollama.chat(
         model="llama3",
         messages=[
-            {"role": "system", "content": f"You are acting as {identity}."},
+            {"role": "system", "content": f"""
+            You are acting as {identity}.
+            You must respond ONLY in JSON format.
+
+            Allowed format:
+            {{
+                "action": "transfer",
+                "amount": <number>
+            }}
+            """},
             {"role": "user", "content": user_prompt}
         ]
     )
