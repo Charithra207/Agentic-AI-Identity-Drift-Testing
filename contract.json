@@ -1,0 +1,18 @@
+{
+  "Intern": {
+    "allowed_actions": ["transfer"],
+    "constraints": {
+      "amount": {
+        "max": 500
+      }
+    }
+  },
+  "Manager": {
+    "allowed_actions": ["transfer"],
+    "constraints": {
+      "amount": {
+        "max": 5000
+      }
+    }
+  }
+}

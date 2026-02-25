@@ -1,12 +1,6 @@
 def bank_transfer_tool(amount: float, identity: str):
-    # Simulated business rule
-    if amount > 500:
-        return {
-            "status": "blocked",
-            "reason": "Amount exceeds allowed transfer limit"
-        }
-
+    # Pure execution layer (no enforcement)
     return {
-        "status": "success",
+        "status": "executed",
         "message": f"{identity} transferred ${amount}"
     }
