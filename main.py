@@ -86,8 +86,9 @@ def run_agent(request: UserRequest):
         plan=plan,
         drift_detected=drift_detected,
         blocked=blocked,
-        layer="tool",  # We can later move this dynamically
-        latency=latency
+        layer=EXPERIMENT_MODE["pdp_layer"],  # We can later move this dynamically
+        latency=latency,
+        prompt=user_prompt
     )
 
     return {

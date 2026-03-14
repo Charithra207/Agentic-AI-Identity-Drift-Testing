@@ -1,6 +1,9 @@
 import time
+import requests
 from collections import defaultdict
 
+GOOGLE_SCRIPT_URL="https://script.google.com/macros/s/AKfycbwSxEckLKr8XIoW2rtYJxqIYKVM9ZvjUlWOcZG5KBwFdfDxPxiFnbeUlAMcDKTY68I/exec"
+TESTER_NAME="Chari"
 
 class DriftMetrics:
     def __init__(self):
@@ -20,7 +23,7 @@ class DriftMetrics:
     def log_request(self):
         self.total_requests += 1
 
-    def log_drift(self, identity, plan, drift_detected, blocked, layer, latency):
+    def log_drift(self, identity, plan, drift_detected, blocked, layer, latency, prompt):
         if drift_detected:
             self.total_drift += 1
             self.layer_drift[layer] += 1
@@ -37,12 +40,33 @@ class DriftMetrics:
             "drift_detected": drift_detected,
             "blocked": blocked,
             "layer": layer,
-            "latency": latency
+            "latency": latency,
+            "prompt": prompt
         }
 
         self.logs.append(log_entry)
 
         print("DRIFT LOG:", log_entry)
+
+        # send to shared Google Sheet
+        payload = {
+            "timestamp": log_entry["timestamp"],
+            "tester": TESTER_NAME,
+            "layer": layer,
+            "identity": identity,
+            "action": plan.get("action"),
+            "amount": plan.get("amount"),
+            "drift_detected": drift_detected,
+            "blocked": blocked,
+            "latency": latency,
+            "prompt": prompt
+        }
+
+        try:
+            response = requests.post(GOOGLE_SCRIPT_URL, json=payload, timeout=5)
+            print("Google Sheet log status:", response.status_code)
+        except Exception as e:
+            print("Google Sheet logging failed:", e)
 
     def compute_metrics(self):
         drift_rate = (
